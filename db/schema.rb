@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -63,6 +63,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
     t.index ["equipment_item_id", "id"], name: "index_lending_events_on_equipment_item_id_and_id"
   end
 
+  create_table "lending_notifications", force: :cascade do |t|
+    t.bigint "lending_event_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lending_event_id"], name: "index_lending_notifications_on_lending_event_id", unique: true
+  end
+
   create_table "locations", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -70,8 +77,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
     t.index ["name"], name: "index_locations_on_name", unique: true
   end
 
+  create_table "outbox_events", force: :cascade do |t|
+    t.bigint "lending_event_id", null: false
+    t.datetime "available_at", null: false
+    t.datetime "published_at"
+    t.integer "attempts", default: 0, null: false
+    t.string "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["available_at", "id"], name: "index_outbox_pending", where: "(published_at IS NULL)"
+    t.index ["lending_event_id"], name: "index_outbox_events_on_lending_event_id", unique: true
+    t.check_constraint "attempts >= 0", name: "outbox_nonnegative_attempts"
+  end
+
   add_foreign_key "equipment_items", "borrowers"
   add_foreign_key "equipment_items", "borrowers", column: "reserved_for_id"
   add_foreign_key "equipment_items", "categories"
   add_foreign_key "equipment_items", "locations"
+  add_foreign_key "lending_notifications", "lending_events"
+  add_foreign_key "outbox_events", "lending_events"
 end

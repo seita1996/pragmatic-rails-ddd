@@ -1,12 +1,8 @@
 class LendingGateway
-  def initialize(publisher)
-    @publisher = publisher
-  end
-
   # Application-owned port: yield a snapshot, commit an Outcome only on Success.
   # Lock borrower first, then equipment, to serialize new loans for that borrower.
   def execute(command, clock)
-    EquipmentItem.transaction do |transaction|
+    EquipmentItem.transaction do
       borrower = command.borrower_id && Borrower.lock.find_by(id: command.borrower_id)
       item = EquipmentItem.lock.find_by(id: command.equipment_id)
       if !item
@@ -21,11 +17,11 @@ class LendingGateway
           outcome = result.value!
           persist!(item, outcome)
           event = outcome.event
-          LendingEvent.create!(
+          recorded = LendingEvent.create!(
             equipment_item_id: event.equipment_id, kind: event.kind.to_s,
             borrower_id: event.borrower_id, occurred_at: event.at, due_at: event.due_at
           )
-          transaction.after_commit { publish_safely(event) }
+          OutboxEvent.create!(lending_event: recorded, available_at: Time.at(now).utc)
         end
         result
       end
@@ -60,11 +56,4 @@ class LendingGateway
     item.update!(**attributes, reserved_for_id: outcome.reserved_for)
   end
 
-  def publish_safely(event)
-    @publisher.publish(event)
-  rescue StandardError => error
-    # The DB commit has already happened. Notification is best effort; do not
-    # tell callers the command failed when its state has actually been committed.
-    Rails.logger.error("Lending notification failed: #{error.class}: #{error.message}")
-  end
 end

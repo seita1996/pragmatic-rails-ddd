@@ -48,6 +48,15 @@ curl -X POST http://localhost:3000/equipment_items/1/return
 curl http://localhost:3000/lending_events
 ~~~
 
+貸出の成功は DB へのコミットを意味し、Wisper 通知の成功とは分離する。監査レコードと Outbox を同一 transaction で書き込む。別プロセスから次のコマンドを定期実行すると、コミット済みイベントを配信する（1 回の実行は最大100件）。
+
+~~~sh
+bin/rails outbox:dispatch
+LIMIT=20 bin/rails outbox:dispatch
+~~~
+
+[配送・再試行・冪等性の設計](docs/outbox.md) を参照。
+
 予約中の延長は 409 を返すのが正常。返却後の予約は保持され、予約者が次の貸出を行うと消費される。
 
 | 操作 (`POST /equipment_items/:id/<action>`) | JSON の必要属性 |
@@ -68,9 +77,10 @@ curl http://localhost:3000/lending_events
 2. [簡単な CRUD の例](app/controllers/categories_controller.rb)
 3. [ドメイン型](app/domain/lending/types.rb)、[純粋な状態遷移](app/domain/lending/operations.rb)
 4. [Result を合成するワークフロー](app/use_cases/lending_workflow.rb)
-5. [トランザクションと永続化](app/adapters/lending_gateway.rb)、[Wisper](app/adapters/wisper_event_publisher.rb)
+5. [トランザクションと永続化](app/adapters/lending_gateway.rb)、[Outbox](app/adapters/outbox_dispatcher.rb)、[Wisper](app/adapters/wisper_event_publisher.rb)
 6. [HTTP への変換](app/controllers/lending_controller.rb)
 7. [型定義](sig/lending.rbs)、[限界の検証](docs/experiments.md)
+8. [F# との実行可能な比較](comparison/fsharp/Lending.fsx)、[Result 破棄 Lint](script/result_discard_lint.rb)
 
 ## 検証手順
 
@@ -81,10 +91,13 @@ bundle exec ruby test/domain_test.rb         # Rails/DB 不使用
 bundle exec steep check --jobs 1
 bundle exec ruby experiments/runtime.rb
 bundle exec ruby experiments/typecheck.rb    # JSON で検出・受理・不明を報告
+bundle exec ruby script/result_discard_lint.rb app
+# .NET 10 SDK がある場合（Rails や DB は不要）
+bash comparison/fsharp/verify.sh
 ~~~
 
 CI では上記を実行し、失敗コードを含む型チェック実験は別ターゲットに隔離する。最初の実装では RBS の対象を domain の演算と workflow に限定。Data.define による動的な型生成部、Rails アダプター、gem の全 API は静的チェックの対象外。dry-monads の RBS は必要な API に限定した手書きのもの（公式型定義ではない）。
 
-**検証状態:** [GitHub Actions #3](https://github.com/seita1996/pragmatic-rails-ddd/actions/runs/50039522271) で Rails 統合テスト・ドメインテスト・Steep・ランタイム実験・負の型チェック実験がすべて成功。実際に解決した Gemfile.lock と生成された db/schema.rb をコミットしている。詳細は [実験結果](docs/experiments.md) と PR の最新 CI を参照。
+**検証状態:** CI は Rails/PostgreSQL と F# の独立した2ジョブで検証する。実行結果は [GitHub Actions](https://github.com/seita1996/pragmatic-rails-ddd/actions) と [実験結果](docs/experiments.md) を参照。
 
 関連: [設計](docs/architecture.md) / [保証と制約](docs/guarantees.md) / [ADR](docs/adr/0001-where-to-use-functional-ddd.md)

@@ -34,7 +34,7 @@ JSON の分類は accepted / rejected / inconclusive。accepted は意味的に�
 
 `bin/rails test test/api_test.rb test/transaction_limit_test.rb`
 
-同時貸出の直列化、失敗時に監査ログを増やさないこと、外側 transaction の rollback と通知抑止を検証する。負の対照として「Failure を返しただけの transaction はコミットされる」例も含む。
+同時貸出の直列化、失敗時に監査ログを増やさないこと、外側 transaction の rollback と Outbox 作成抑止を検証する。負の対照として「Failure を返しただけの transaction はコミットされる」例も含む。
 
 ## Property
 
@@ -42,9 +42,32 @@ JSON の分類は accepted / rejected / inconclusive。accepted は意味的に�
 
 固定 seed で貸出日数と利用者区分を生成し、成功/失敗と期限の整合を検査する。有限のサンプルであり、数学的証明ではない。
 
-## Optional F# comparison
+## F# comparison
 
-将来、同じ状態 union とパターンマッチ・カリー化のみを小さく実装し、警告・エラー・実行時挙動を比較する。Rails アプリ全体を再実装しない。現時点では比較コード未作成。
+`bash comparison/fsharp/verify.sh` (.NET 10 SDK)
+
+貸出と返却のルールの一部を F# の discriminated union・private constructor・標準 Result で実装。Rails の永続化、Wisper、HTTP、全ての業務操作は再実装しない。比較対象を小さくし、同じ問いに対するコンパイラ診断を観測する。
+
+| 比較対象 | Ruby / Steep (初回観測) | F# の検証条件 |
+|---|---|---|
+| Available の return | rejected | FS0001 |
+| 部分適用後の引数型 | accepted | FS0001 |
+| 状態追加後の match 漏れ | rejected (戻り値型) | FS0025（警告をエラー化） |
+| Result を文として捨てる | accepted | FS0020（警告をエラー化） |
+| 明示的な ignore | Ruby では可能 | F# でも accepted |
+
+F# の正の対照は、貸出日数・予約・延滞・返却・部分適用時の副作用回数を検証する。負の対照は失敗させるだけでなく、fixture 自身に期待した診断番号が出ることを確認する。警告は `--warnaserror+` を使って失敗にする。Result を必ず検査する言語という主張はしない。F# は正格評価で、部分適用は遅延評価一般ではなく、実行時例外や副作用も許される。LoanPeriod の範囲は F# の型だけでなく smart constructor により保証している。
+
+## Result discard lint
+
+`bundle exec ruby script/result_discard_lint.rb app` は Ripper の AST から、既知 Result producer の呼び出しが非末尾の文として捨てられるケースを検出する。Steep が受理した `experiments/typecheck/ignored_result.rb` が Lint によって検出されることを実ファイルでテストする。意図的な負の fixture は app の検査対象外。
+
+これは型による must-use ではない。未使用変数への代入、名前を付け替えた producer、任意の Proc#call、文末の戻り値を無視する呼び出し元（each 等）、反射的メソッド呼び出しは網羅しない。正規表現ではなく AST を使用するが、型・データフロー解析までは行わない。lint の対象メソッド一覧は RBS とは独立で、API の変更時に同期が必要。
+
+## Outbox
+
+`bin/rails test test/outbox_test.rb` では、遅延配送、同一 ID の再配信、失敗直後の再配信抑止とバックオフ、再試行、同時 poller の skip-lock、未コミット transaction 内の配送拒否を検証する。[詳細](outbox.md)。
+
 
 ## 初回観測 (GitHub Actions #2)
 

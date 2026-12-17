@@ -16,7 +16,9 @@ class TransactionLimitTest < ActiveSupport::TestCase
     Category.where(name: name).delete_all
   end
 
-  test "an exception rolls back both state and audit data" do
+  test "an exception rolls back state, audit data and outbox" do
+    LendingNotification.delete_all
+    OutboxEvent.delete_all
     LendingEvent.delete_all
     EquipmentItem.delete_all
     Borrower.delete_all
@@ -26,11 +28,7 @@ class TransactionLimitTest < ActiveSupport::TestCase
     location = Location.create!(name: "Test")
     borrower = Borrower.create!(name: "Test", kind: "employee")
     item = EquipmentItem.create!(name: "Test", category: category, location: location)
-    publisher = Object.new
-    published = []
-    publisher.define_singleton_method(:publish) { |event| published << event }
-
-    gateway = LendingGateway.new(publisher)
+    gateway = LendingGateway.new
     command = Lending::Types::Command.new(:checkout, item.id, borrower.id, 1)
     assert_raises(RuntimeError) do
       EquipmentItem.transaction do
@@ -40,6 +38,6 @@ class TransactionLimitTest < ActiveSupport::TestCase
     end
     assert_equal "available", item.reload.state
     assert_equal 0, LendingEvent.count
-    assert_empty published
+    assert_equal 0, OutboxEvent.count
   end
 end

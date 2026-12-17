@@ -4,6 +4,8 @@ class ApiTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
 
   setup do
+    LendingNotification.delete_all
+    OutboxEvent.delete_all
     LendingEvent.delete_all
     EquipmentItem.delete_all
     Borrower.delete_all
@@ -40,6 +42,7 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal "invalid_period", JSON.parse(response.body).fetch("error")
     assert_equal "available", @item.reload.state
     assert_equal 0, LendingEvent.count
+    assert_equal 0, OutboxEvent.count
   end
 
   test "checkout reserve return and next borrower" do
@@ -61,6 +64,8 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal @guest.id, @item.reload.borrower_id
     assert_nil @item.reserved_for_id
     assert_equal %w[checked_out reserved returned checked_out], LendingEvent.order(:id).pluck(:kind)
+    assert_equal 4, OutboxEvent.count
+    assert_equal 0, LendingNotification.count
   end
 
   test "reservation cancellation allows a valid extension" do
@@ -88,6 +93,7 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal "on_loan", previous.reload.state
     assert_equal "available", @item.reload.state
     assert_equal 0, LendingEvent.count
+    assert_equal 0, OutboxEvent.count
   end
 
   test "maintenance blocks checkout" do
@@ -100,11 +106,11 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal "available", @item.reload.state
   end
 
-  test "concurrent checkout serializes and publishes only committed success" do
+  test "concurrent checkout serializes and enqueues only committed success" do
     events = Queue.new
     publisher = Object.new
     publisher.define_singleton_method(:publish) { |event| events << event }
-    gateway = LendingGateway.new(publisher)
+    gateway = LendingGateway.new
     ready = Queue.new
     start = Queue.new
     threads = [@employee.id, @guest.id].map do |person_id|
@@ -123,6 +129,10 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, results.count(&:success?)
     assert_equal [:unavailable], results.select(&:failure?).map(&:failure)
     assert_equal 1, LendingEvent.count
-    assert_equal 1, events.size
+    assert_equal 1, OutboxEvent.count
+    assert_empty events
+    dispatcher = OutboxDispatcher.new(publisher, clock: -> { Time.at(1_800_000_000).utc })
+    assert_equal({ published: 1, failed: 0 }, dispatcher.dispatch)
+    assert_equal LendingEvent.sole.id, events.pop.event_id
   end
 end
