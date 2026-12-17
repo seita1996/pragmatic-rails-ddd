@@ -63,3 +63,26 @@ JSON の分類は accepted / rejected / inconclusive。accepted は意味的に�
 Rails / domain tests は 14 tests, 444 assertions、単独 domain は 6 tests, 401 assertions で失敗なし。runtime 実験も成功した。一方で通常コードの typecheck では generic な failure factory にシンボルリテラルを渡すと Failure[Symbol] に広がり、閉じた error union と不整合となった。アプリ側はエラー型を明示した Lending::Results.failure に修正。新たに generic_symbol fixture を分離し、この制約を再現する。
 
 評価: 直接の Union 型による誤状態操作・戻り値の不整合は検出できる。動的型境界、部分適用、Result の破棄は今回の構成では検出できなかった。実装方法と Steep のバージョンに依存する観測であり、Ruby に可能なあらゆる型安全性への一般化はしない。
+
+## 修正後の確認 (GitHub Actions #3)
+
+[実行ログ](https://github.com/seita1996/pragmatic-rails-ddd/actions/runs/50039522271) — 同一 Ruby / Steep 環境で全ステップ成功。
+
+- Rails 集約テスト: 16 tests / 455 assertions、失敗・エラー・スキップなし。
+- Rails 非依存の domain テスト: 6 tests / 401 assertions、失敗なし。
+- Steep: 型エラーなし。
+- Runtime: 全11観測が true（生成経路、浅い不変性、Result、カリー化、短絡、副作用の観測）。
+- typecheck: 8 fixture すべて分類可能。上表の7件は同じ分類、追加した generic_symbol は rejected (MethodBodyTypeMismatch)。
+
+型エラーの修正にはドメインエラーに特化した RBS 定義が必要だった。汎用の関数やカリー化の自動推論に依存しない設計判断の具体的な根拠になる。
+
+Gemfile.lock と schema.rb はこの CI で生成したもの。macOS arm64 対応 platform を lock に追加したが、実行検証環境は Linux/PostgreSQL 16 である。
+
+## 参考資料
+
+- [Ruby Data](https://docs.ruby-lang.org/en/4.0/Data.html): 浅い不変性、constructors、with。
+- [Ruby Proc#curry](https://docs.ruby-lang.org/en/4.0/Proc.html#method-i-curry): 部分適用と引数数。
+- [Steep narrowing](https://github.com/soutaro/steep/blob/master/doc/narrowing.md): Union の絞り込み。
+- [dry-monads Result](https://hanakai.org/learn/dry/dry-monads/v1.8/result): 失敗を値で表す。
+- [Rails Transactions](https://api.rubyonrails.org/classes/ActiveRecord/Transactions/ClassMethods.html): 例外と rollback。
+- [F# discriminated unions](https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/discriminated-unions): 直和型。

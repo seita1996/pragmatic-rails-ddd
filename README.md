@@ -9,7 +9,7 @@
 Ruby 3.4.13、Bundler、PostgreSQL 16 (Docker Compose でも可) を用意する。
 
 ~~~sh
-docker compose up -d db
+docker compose up -d --wait db
 bin/setup
 bin/rails server -b 127.0.0.1
 ~~~
@@ -85,6 +85,6 @@ bundle exec ruby experiments/typecheck.rb    # JSON で検出・受理・不明�
 
 CI では上記を実行し、失敗コードを含む型チェック実験は別ターゲットに隔離する。最初の実装では RBS の対象を domain の演算と workflow に限定。Data.define による動的な型生成部、Rails アダプター、gem の全 API は静的チェックの対象外。dry-monads の RBS は必要な API に限定した手書きのもの（公式型定義ではない）。
 
-**検証状態:** GitHub Actions 上で API / ドメインのテストとランタイム・型チェック実験を実行済み。初回の静的型チェックに失敗したジェネリックな Failure 生成を修正し、再検証する。具体的な結果は [実験結果](docs/experiments.md) と PR の CI を参照。
+**検証状態:** [GitHub Actions #3](https://github.com/seita1996/pragmatic-rails-ddd/actions/runs/50039522271) で Rails 統合テスト・ドメインテスト・Steep・ランタイム実験・負の型チェック実験がすべて成功。実際に解決した Gemfile.lock と生成された db/schema.rb をコミットしている。詳細は [実験結果](docs/experiments.md) と PR の最新 CI を参照。
 
 関連: [設計](docs/architecture.md) / [保証と制約](docs/guarantees.md) / [ADR](docs/adr/0001-where-to-use-functional-ddd.md)
