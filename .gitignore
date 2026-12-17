@@ -1,0 +1,9 @@
+/.bundle
+/vendor/bundle
+/.env
+/log/*
+/tmp/*
+/storage/*
+/config/master.key
+/coverage
+/.gem_rbs_collection

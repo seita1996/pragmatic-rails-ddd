@@ -1,0 +1,6 @@
+module Probe
+  class Disposed
+  end
+  type expanded_equipment = Lending::equipment | Disposed
+  def self.label: (expanded_equipment) -> String
+end

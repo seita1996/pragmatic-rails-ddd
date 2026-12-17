@@ -1,0 +1,4 @@
+module GenericProbe
+  def self.failure: [E] (E) -> Dry::Monads::Result::Failure[E]
+  def self.lending_failure: () -> Dry::Monads::Result::Failure[Lending::error]
+end

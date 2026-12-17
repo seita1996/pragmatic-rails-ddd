@@ -1,0 +1,87 @@
+module Lending
+  type equipment = Types::Available | Types::OnLoan | Types::Maintenance
+  type action = :checkout | :return | :extend | :reserve | :cancel_reservation | :start_maintenance | :finish_maintenance
+  type borrower_kind = :employee | :guest
+  type event_kind = :checked_out | :returned | :extended | :reserved | :reservation_cancelled | :maintenance_started | :maintenance_finished
+  type error = :equipment_not_found | :borrower_not_found | :unavailable | :not_on_loan | :not_in_maintenance | :invalid_period | :overdue_loan | :reserved | :not_loan_owner | :not_reservation_owner | :not_eligible | :invalid_action
+
+  module Types
+    class Available < Data
+      def self.new: (Integer) -> instance
+      attr_reader id: Integer
+    end
+    class OnLoan < Data
+      def self.new: (Integer, Integer, Integer, Integer) -> instance
+      attr_reader id: Integer
+      attr_reader borrower_id: Integer
+      attr_reader checked_out_at: Integer
+      attr_reader due_at: Integer
+    end
+    class Maintenance < Data
+      def self.new: (Integer) -> instance
+      attr_reader id: Integer
+    end
+    class Borrower < Data
+      def self.new: (Integer, borrower_kind) -> instance
+      attr_reader id: Integer
+      attr_reader kind: borrower_kind
+    end
+    class Snapshot < Data
+      def self.new: (equipment, Borrower?, Integer?, bool) -> instance
+      attr_reader equipment: equipment
+      attr_reader borrower: Borrower?
+      attr_reader reserved_for: Integer?
+      attr_reader overdue: bool
+    end
+    class Command < Data
+      def self.new: (action, Integer, Integer?, Integer?) -> instance
+      attr_reader action: action
+      attr_reader equipment_id: Integer
+      attr_reader borrower_id: Integer?
+      attr_reader days: Integer?
+    end
+    class Event < Data
+      def self.new: (event_kind, Integer, Integer?, Integer, Integer?) -> instance
+      attr_reader kind: event_kind
+      attr_reader equipment_id: Integer
+      attr_reader borrower_id: Integer?
+      attr_reader at: Integer
+      attr_reader due_at: Integer?
+    end
+    class Outcome < Data
+      def self.new: (equipment, Integer?, Event) -> instance
+      attr_reader equipment: equipment
+      attr_reader reserved_for: Integer?
+      attr_reader event: Event
+    end
+    class LoanPeriod
+      def initialize: (Integer) -> void
+      attr_reader days: Integer
+    end
+  end
+
+  module Results
+    def self.success: [T] (T) -> Dry::Monads::Result::Success[T]
+    def self.failure: (error) -> Dry::Monads::Result::Failure[error]
+  end
+
+  module Operations
+    DAY: Integer
+    def self.decide: (Types::Snapshot, Types::Command, Integer) -> result[Types::Outcome, error]
+    def self.checkout: (Types::Available, Types::Borrower, Types::LoanPeriod, Integer?, bool, Integer) -> result[Types::Outcome, error]
+    def self.return_equipment: (Types::OnLoan, Integer?, Integer) -> Types::Outcome
+    def self.extend_loan: (Types::OnLoan, Types::Borrower, Types::LoanPeriod, Integer?, Integer) -> result[Types::Outcome, error]
+    def self.reserve: (Types::OnLoan, Types::Borrower, Integer?, Integer) -> result[Types::Outcome, error]
+    def self.max_days: (Types::Borrower) -> Integer
+    def self.outcome: (equipment, Integer?, event_kind, Integer?, Integer) -> Types::Outcome
+  end
+
+  interface _Gateway
+    def execute: (Types::Command, ^() -> Integer) { (Types::Snapshot, Integer) -> result[Types::Outcome, error] } -> result[Types::Outcome, error]
+  end
+end
+
+module LendingWorkflow
+  def self.validate: (Lending::Types::Command) -> result[Lending::Types::Command, Lending::error]
+  def self.build: (Lending::_Gateway, ^() -> Integer) -> ^(Lending::Types::Command) -> result[Lending::Types::Outcome, Lending::error]
+end
