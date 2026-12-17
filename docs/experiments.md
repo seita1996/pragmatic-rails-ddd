@@ -1,0 +1,47 @@
+# Experiments: Ruby の強みと限界を観測する
+
+Ruby を関数型言語ではないと単純化しない。Ruby + gradual typing と静的型付き言語の設計・保証の違いを測る。
+
+## Runtime
+
+`bundle exec ruby experiments/runtime.rb`
+
+- Data の浅い不変性。動的値に対して不変条件が保証されるわけではない。
+- 生の Data には不正な state を作れるが、OnLoan / LoanPeriod は constructor で拒否する。with 経路も検証する。
+- Failure は truthy。アンラップで例外が起き得る。bind は Failure なら後続 block を呼ばない。
+- 部分適用の構築時は関数本体が動かず、実行ごとに副作用が起きる（memoization ではない）。
+- 戻り値の型が変わらなくても副作用は起き得る。
+
+## Static analysis
+
+`bundle exec ruby experiments/typecheck.rb`
+
+1 fixture = 1 Steep 実行。不正 fixture が通常 CI の型チェックを汚染しない。正の対照（valid_transition）、既知の型不一致（invalid_transition, explicit_factory）が正常に区別できなければ実験結果は無効とする。syntax/RBS/設定エラーで終了した場合は検出成功として数えない。
+
+| fixture | 検証したい問い |
+|---|---|
+| valid_transition | 正常な返却が受理されるか |
+| invalid_transition | Available の return が拒否されるか |
+| unchecked_transition | untyped の境界で同じ誤用が受理されるか |
+| missing_state | Disposed を加えた後に label の修正漏れを検出するか（戻り値 String） |
+| curry | curry による部分適用後の引数型を追跡するか |
+| explicit_factory | 明示的な Proc 型を使えば不正引数を検出するか |
+| ignored_result | Failure を無視して正常値を返しても受理されるか |
+
+JSON の分類は accepted / rejected / inconclusive。accepted は意味的に安全という意味ではない。rejected も、どの診断が出たかをログで読む必要がある。CI は JSON を artifact に保存する。実測していない分類を README に書かない。
+
+## Database
+
+`bin/rails test test/api_test.rb test/transaction_limit_test.rb`
+
+同時貸出の直列化、失敗時に監査ログを増やさないこと、外側 transaction の rollback と通知抑止を検証する。負の対照として「Failure を返しただけの transaction はコミットされる」例も含む。
+
+## Property
+
+`bundle exec ruby test/domain_test.rb`
+
+固定 seed で貸出日数と利用者区分を生成し、成功/失敗と期限の整合を検査する。有限のサンプルであり、数学的証明ではない。
+
+## Optional F# comparison
+
+将来、同じ状態 union とパターンマッチ・カリー化のみを小さく実装し、警告・エラー・実行時挙動を比較する。Rails アプリ全体を再実装しない。現時点では比較コード未作成。

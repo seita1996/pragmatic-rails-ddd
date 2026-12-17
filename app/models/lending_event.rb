@@ -1,0 +1,2 @@
+class LendingEvent < ApplicationRecord
+end

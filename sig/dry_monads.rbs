@@ -1,0 +1,25 @@
+# Deliberately small signatures for the constructors/methods actually used.
+# This is not an official or comprehensive dry-monads signature.
+module Dry
+  module Monads
+    class Result
+      def success?: () -> bool
+      def failure?: () -> bool
+    end
+
+    class Result::Success[unchecked out T] < Result
+      def initialize: (T) -> void
+      def value!: () -> T
+      def bind: [U, E] () { (T) -> result[U, E] } -> result[U, E]
+      def fmap: [U] () { (T) -> U } -> Dry::Monads::Result::Success[U]
+    end
+
+    class Result::Failure[unchecked out E] < Result
+      def initialize: (E, ?String) -> void
+      def failure: () -> E
+      def bind: [T, U, F] () { (T) -> result[U, F] } -> Dry::Monads::Result::Failure[E]
+    end
+  end
+end
+
+type result[T, E] = Dry::Monads::Result::Success[T] | Dry::Monads::Result::Failure[E]
