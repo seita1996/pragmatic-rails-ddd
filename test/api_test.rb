@@ -63,6 +63,33 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[checked_out reserved returned checked_out], LendingEvent.order(:id).pluck(:kind)
   end
 
+  test "reservation cancellation allows a valid extension" do
+    post event_path("checkout"), params: { borrower_id: @employee.id, days: 2 }, as: :json
+    assert_response :success
+    original_due = @item.reload.due_at
+    post event_path("reserve"), params: { borrower_id: @guest.id }, as: :json
+    assert_response :success
+    post event_path("cancel_reservation"), params: { borrower_id: @employee.id }, as: :json
+    assert_response :forbidden
+    post event_path("cancel_reservation"), params: { borrower_id: @guest.id }, as: :json
+    assert_response :success
+    post event_path("extend"), params: { borrower_id: @employee.id, days: 5 }, as: :json
+    assert_response :success
+    assert_equal original_due + 3 * 86_400, @item.reload.due_at
+  end
+
+  test "an overdue loan blocks another checkout" do
+    # Simulate a previously issued loan whose clock has passed the deadline.
+    previous = EquipmentItem.create!(name: "Old loan", category: @category, location: @location,
+      state: "on_loan", borrower_id: @employee.id, checked_out_at: Time.current.to_i - 172_800, due_at: Time.current.to_i - 86_400)
+    post event_path("checkout"), params: { borrower_id: @employee.id, days: 2 }, as: :json
+    assert_response :conflict
+    assert_equal "overdue_loan", JSON.parse(response.body).fetch("error")
+    assert_equal "on_loan", previous.reload.state
+    assert_equal "available", @item.reload.state
+    assert_equal 0, LendingEvent.count
+  end
+
   test "maintenance blocks checkout" do
     post event_path("start_maintenance"), as: :json
     assert_response :success

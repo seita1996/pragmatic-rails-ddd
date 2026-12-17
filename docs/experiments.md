@@ -45,3 +45,21 @@ JSON の分類は accepted / rejected / inconclusive。accepted は意味的に�
 ## Optional F# comparison
 
 将来、同じ状態 union とパターンマッチ・カリー化のみを小さく実装し、警告・エラー・実行時挙動を比較する。Rails アプリ全体を再実装しない。現時点では比較コード未作成。
+
+## 初回観測 (GitHub Actions #2)
+
+[実行ログ](https://github.com/seita1996/pragmatic-rails-ddd/actions/runs/50039031705) — Ruby 3.4.13 / Rails 8.1.4.1 / dry-monads 1.11.1 / Steep 2.1.0 / RBS 4.3.0。
+
+| fixture | 観測 |
+|---|---|
+| valid_transition | accepted |
+| invalid_transition | rejected — ArgumentTypeMismatch |
+| unchecked_transition | accepted |
+| missing_state | rejected — 戻り値型が String \| nil になるため（網羅性専用の診断ではない） |
+| curry | accepted — 間違った引数を渡しても検出されなかった |
+| explicit_factory | rejected — ArgumentTypeMismatch |
+| ignored_result | accepted |
+
+Rails / domain tests は 14 tests, 444 assertions、単独 domain は 6 tests, 401 assertions で失敗なし。runtime 実験も成功した。一方で通常コードの typecheck では generic な failure factory にシンボルリテラルを渡すと Failure[Symbol] に広がり、閉じた error union と不整合となった。アプリ側はエラー型を明示した Lending::Results.failure に修正。新たに generic_symbol fixture を分離し、この制約を再現する。
+
+評価: 直接の Union 型による誤状態操作・戻り値の不整合は検出できる。動的型境界、部分適用、Result の破棄は今回の構成では検出できなかった。実装方法と Steep のバージョンに依存する観測であり、Ruby に可能なあらゆる型安全性への一般化はしない。

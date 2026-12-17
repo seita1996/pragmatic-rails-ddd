@@ -85,6 +85,6 @@ bundle exec ruby experiments/typecheck.rb    # JSON で検出・受理・不明�
 
 CI では上記を実行し、失敗コードを含む型チェック実験は別ターゲットに隔離する。最初の実装では RBS の対象を domain の演算と workflow に限定。Data.define による動的な型生成部、Rails アダプター、gem の全 API は静的チェックの対象外。dry-monads の RBS は必要な API に限定した手書きのもの（公式型定義ではない）。
 
-**現在の検証状態:** この初回実装は Ruby / PostgreSQL を利用できない作業環境から作成したため、実測は GitHub Actions またはローカル実行で行う。Gemfile の主要バージョンは指定したが、Gemfile.lock は実行可能な環境で生成・コミットする必要がある。検証結果を先取りしない。
+**検証状態:** GitHub Actions 上で API / ドメインのテストとランタイム・型チェック実験を実行済み。初回の静的型チェックに失敗したジェネリックな Failure 生成を修正し、再検証する。具体的な結果は [実験結果](docs/experiments.md) と PR の CI を参照。
 
 関連: [設計](docs/architecture.md) / [保証と制約](docs/guarantees.md) / [ADR](docs/adr/0001-where-to-use-functional-ddd.md)

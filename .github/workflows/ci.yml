@@ -30,8 +30,23 @@ jobs:
         id: ruby
         with:
           bundler-cache: true
+      - name: Capture initial dependency lock
+        run: |
+          if ! git ls-files --error-unmatch Gemfile.lock >/dev/null 2>&1; then
+            bundle lock --add-platform arm64-darwin
+            echo 'BEGIN_GENERATED_LOCK'
+            cat Gemfile.lock
+            echo 'END_GENERATED_LOCK'
+          fi
       - name: Prepare database
         run: bin/rails db:prepare
+      - name: Capture initial database schema
+        run: |
+          if ! git ls-files --error-unmatch db/schema.rb >/dev/null 2>&1; then
+            echo 'BEGIN_GENERATED_SCHEMA'
+            cat db/schema.rb
+            echo 'END_GENERATED_SCHEMA'
+          fi
       - name: Rails and domain tests
         run: bin/rails test
       - name: Standalone functional core

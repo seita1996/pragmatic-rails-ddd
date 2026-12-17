@@ -62,7 +62,7 @@ module Lending
 
   module Results
     def self.success: [T] (T) -> Dry::Monads::Result::Success[T]
-    def self.failure: [E] (E) -> Dry::Monads::Result::Failure[E]
+    def self.failure: (error) -> Dry::Monads::Result::Failure[error]
   end
 
   module Operations

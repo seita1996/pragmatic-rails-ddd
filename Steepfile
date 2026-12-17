@@ -5,7 +5,7 @@ if ENV["TYPECHECK_PROBE"]
   raise "unknown fixture" unless /\A[a-z_]+\z/.match?(name) && File.file?("experiments/typecheck/#{name}.rb")
   target :probe do
     signature "sig"
-    signature "experiments/sig" if name == "missing_state"
+    signature "experiments/sig" if %w[missing_state generic_symbol].include?(name)
     check "experiments/typecheck/#{name}.rb"
     configure_code_diagnostics(Steep::Diagnostic::Ruby.default)
   end

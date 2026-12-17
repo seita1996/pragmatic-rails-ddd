@@ -2,7 +2,7 @@ require "open3"
 require "json"
 
 Dir.chdir(File.expand_path("..", __dir__))
-probes = %w[valid_transition invalid_transition unchecked_transition curry explicit_factory ignored_result missing_state]
+probes = %w[valid_transition invalid_transition unchecked_transition curry explicit_factory ignored_result missing_state generic_symbol]
 report = {}
 probes.each do |name|
   output, status = Open3.capture2e({ "TYPECHECK_PROBE" => name }, "bundle", "exec", "steep", "check", "--jobs", "1")
