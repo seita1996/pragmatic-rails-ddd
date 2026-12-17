@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     services:
       postgres:
         image: postgres:16
@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
+        id: ruby
         with:
           bundler-cache: true
       - name: Prepare database
@@ -36,13 +37,13 @@ jobs:
       - name: Standalone functional core
         run: bundle exec ruby test/domain_test.rb
       - name: Static types
-        if: ${{ always() }}
+        if: ${{ always() && steps.ruby.outcome == 'success' }}
         run: bundle exec steep check --jobs 1
       - name: Runtime limits
-        if: ${{ always() }}
+        if: ${{ always() && steps.ruby.outcome == 'success' }}
         run: bundle exec ruby experiments/runtime.rb
       - name: Negative type-check fixtures
-        if: ${{ always() }}
+        if: ${{ always() && steps.ruby.outcome == 'success' }}
         run: |
           set -o pipefail
           bundle exec ruby experiments/typecheck.rb | tee typecheck-report.json

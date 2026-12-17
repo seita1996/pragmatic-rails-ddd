@@ -6,7 +6,7 @@
 
 ## 起動
 
-Ruby 3.4.7、Bundler、PostgreSQL 16 (Docker Compose でも可) を用意する。
+Ruby 3.4.13、Bundler、PostgreSQL 16 (Docker Compose でも可) を用意する。
 
 ~~~sh
 docker compose up -d db
