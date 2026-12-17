@@ -36,6 +36,18 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_nil @item.borrower_id
   end
 
+  test "malformed raw input never reaches the lending gateway"
+    post event_path("checkout"), params: { borrower_id: @employee.id }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_input", JSON.parse(response.body).fetch("error")
+    post event_path("checkout"), params: { borrower_id: @employee.id, days: 15 }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "invalid_period", JSON.parse(response.body).fetch("error")
+    assert_equal 0, LendingEvent.count
+    assert_equal 0, OutboxEvent.count
+    assert_equal "available", @item.reload.state
+  end
+
   test "checkout failure does not write state or audit event" do
     post event_path("checkout"), params: { borrower_id: @guest.id, days: 5 }, as: :json
     assert_response :unprocessable_entity
@@ -118,7 +130,7 @@ class ApiTest < ActionDispatch::IntegrationTest
         ActiveRecord::Base.connection_pool.with_connection do
           ready << true
           start.pop
-          command = Lending::Types::Command.new(:checkout, @item.id, person_id, 2)
+          command = LendingWorkflow::Input.new(:checkout, @item.id, person_id, 2)
           LendingWorkflow.build(gateway, -> { 1_800_000_000 }).call(command)
         end
       end

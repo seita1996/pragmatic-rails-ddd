@@ -1,9 +1,9 @@
 module Lending
+  type command = Types::Checkout | Types::ExtendLoan | Types::Reserve | Types::CancelReservation | Types::Return | Types::StartMaintenance | Types::FinishMaintenance
   type equipment = Types::Available | Types::OnLoan | Types::Maintenance
-  type action = :checkout | :return | :extend | :reserve | :cancel_reservation | :start_maintenance | :finish_maintenance
   type borrower_kind = :employee | :guest
   type event_kind = :checked_out | :returned | :extended | :reserved | :reservation_cancelled | :maintenance_started | :maintenance_finished
-  type error = :equipment_not_found | :borrower_not_found | :unavailable | :not_on_loan | :not_in_maintenance | :invalid_period | :overdue_loan | :reserved | :not_loan_owner | :not_reservation_owner | :not_eligible | :invalid_action
+  type error = :invalid_input | :equipment_not_found | :borrower_not_found | :unavailable | :not_on_loan | :not_in_maintenance | :invalid_period | :overdue_loan | :reserved | :not_loan_owner | :not_reservation_owner | :not_eligible | :invalid_action
 
   module Types
     class Available < Data
@@ -33,12 +33,39 @@ module Lending
       attr_reader reserved_for: Integer?
       attr_reader overdue: bool
     end
-    class Command < Data
-      def self.new: (action, Integer, Integer?, Integer?) -> instance
-      attr_reader action: action
+    class Checkout < Data
+      def self.new: (Integer, Integer, LoanPeriod) -> instance
       attr_reader equipment_id: Integer
-      attr_reader borrower_id: Integer?
-      attr_reader days: Integer?
+      attr_reader borrower_id: Integer
+      attr_reader period: LoanPeriod
+    end
+    class ExtendLoan < Data
+      def self.new: (Integer, Integer, LoanPeriod) -> instance
+      attr_reader equipment_id: Integer
+      attr_reader borrower_id: Integer
+      attr_reader period: LoanPeriod
+    end
+    class Reserve < Data
+      def self.new: (Integer, Integer) -> instance
+      attr_reader equipment_id: Integer
+      attr_reader borrower_id: Integer
+    end
+    class CancelReservation < Data
+      def self.new: (Integer, Integer) -> instance
+      attr_reader equipment_id: Integer
+      attr_reader borrower_id: Integer
+    end
+    class Return < Data
+      def self.new: (Integer) -> instance
+      attr_reader equipment_id: Integer
+    end
+    class StartMaintenance < Data
+      def self.new: (Integer) -> instance
+      attr_reader equipment_id: Integer
+    end
+    class FinishMaintenance < Data
+      def self.new: (Integer) -> instance
+      attr_reader equipment_id: Integer
     end
     class Event < Data
       def self.new: (event_kind, Integer, Integer?, Integer, Integer?) -> instance
@@ -65,9 +92,13 @@ module Lending
     def self.failure: (error) -> Dry::Monads::Result::Failure[error]
   end
 
+  module Commands
+    def self.borrower_id: (command) -> Integer?
+  end
+
   module Operations
     DAY: Integer
-    def self.decide: (Types::Snapshot, Types::Command, Integer) -> result[Types::Outcome, error]
+    def self.decide: (Types::Snapshot, command, Integer) -> result[Types::Outcome, error]
     def self.checkout: (Types::Available, Types::Borrower, Types::LoanPeriod, Integer?, bool, Integer) -> result[Types::Outcome, error]
     def self.return_equipment: (Types::OnLoan, Integer?, Integer) -> Types::Outcome
     def self.extend_loan: (Types::OnLoan, Types::Borrower, Types::LoanPeriod, Integer?, Integer) -> result[Types::Outcome, error]
@@ -77,11 +108,18 @@ module Lending
   end
 
   interface _Gateway
-    def execute: (Types::Command, ^() -> Integer) { (Types::Snapshot, Integer) -> result[Types::Outcome, error] } -> result[Types::Outcome, error]
+    def execute: (command, ^() -> Integer) { (Types::Snapshot, Integer) -> result[Types::Outcome, error] } -> result[Types::Outcome, error]
   end
 end
 
 module LendingWorkflow
-  def self.validate: (Lending::Types::Command) -> result[Lending::Types::Command, Lending::error]
-  def self.build: (Lending::_Gateway, ^() -> Integer) -> ^(Lending::Types::Command) -> result[Lending::Types::Outcome, Lending::error]
+  class Input < Data
+    def self.new: (Symbol, Integer?, Integer?, Integer?) -> instance
+    attr_reader action: Symbol
+    attr_reader equipment_id: Integer?
+    attr_reader borrower_id: Integer?
+    attr_reader days: Integer?
+  end
+  def self.validate: (Input) -> result[Lending::command, Lending::error]
+  def self.build: (Lending::_Gateway, ^() -> Integer) -> ^(Input) -> result[Lending::Types::Outcome, Lending::error]
 end

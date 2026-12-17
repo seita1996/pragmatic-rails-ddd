@@ -12,9 +12,11 @@ if ENV["TYPECHECK_PROBE"]
 else
   target :domain do
     signature "sig"
+    check "app/domain/lending/commands.rb"
     check "app/domain/lending/operations.rb"
     check "app/domain/lending/results.rb"
     check "app/use_cases/lending_workflow.rb"
+    check "app/presenters/lending_http_response.rb"
     configure_code_diagnostics(Steep::Diagnostic::Ruby.default)
   end
 end

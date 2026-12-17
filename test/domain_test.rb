@@ -1,6 +1,7 @@
 require "minitest/autorun"
 require_relative "../app/domain/lending/types"
 require_relative "../app/domain/lending/results"
+require_relative "../app/domain/lending/commands"
 require_relative "../app/domain/lending/operations"
 require_relative "../app/use_cases/lending_workflow"
 
@@ -13,7 +14,11 @@ class DomainTest < Minitest::Test
   AVAILABLE = T::Available.new(10)
 
   def decide(action, state: AVAILABLE, borrower: EMPLOYEE, days: nil, reserved: nil, overdue: false, now: NOW)
-    O.decide(T::Snapshot.new(state, borrower, reserved, overdue), T::Command.new(action, state.id, borrower&.id, days), now)
+    validation = LendingWorkflow.validate(LendingWorkflow::Input.new(action, state.id, borrower&.id, days))
+    return validation if validation.failure?
+    command = validation.value!
+    person = Lending::Commands.borrower_id(command) && borrower
+    O.decide(T::Snapshot.new(state, person, reserved, overdue), command, now)
   end
 
   def test_checkout_creates_new_state_and_event_without_mutating_input
@@ -70,6 +75,37 @@ class DomainTest < Minitest::Test
     end
   end
 
+  def test_validate_raw_input_into_specific_command_shapes
+    raw = LendingWorkflow::Input
+    checkout = LendingWorkflow.validate(raw.new(:checkout, 10, 1, 3)).value!
+    assert_instance_of T::Checkout, checkout
+    assert_equal 3, checkout.period.days
+    assert_equal 1, checkout.borrower_id
+    returned = LendingWorkflow.validate(raw.new(:return, 10, 1, 3)).value!
+    assert_instance_of T::Return, returned
+    assert_nil Lending::Commands.borrower_id(returned)
+    refute_respond_to returned, :period
+    refute_respond_to returned, :borrower_id
+    assert_equal :invalid_input, LendingWorkflow.validate(raw.new(:checkout, 10, nil, 3)).failure
+    assert_equal :invalid_input, LendingWorkflow.validate(raw.new(:checkout, 10, 1, nil)).failure
+    assert_equal :invalid_input, LendingWorkflow.validate(raw.new(:return, nil, nil, nil)).failure
+    assert_equal :invalid_action, LendingWorkflow.validate(raw.new(:unknown, 10, nil, nil)).failure
+    assert_raises(ArgumentError) { T::Checkout.new(10, 1, nil) }
+    assert_raises(ArgumentError) { T::Checkout.new(10, nil, T::LoanPeriod.new(3)) }
+    assert_raises(ArgumentError) { checkout.with(period: nil) }
+    assert_raises(ArgumentError) { T::Return.new(0) }
+  end
+
+  def test_mismatched_snapshot_is_an_adapter_defect
+    command = T::Checkout.new(10, EMPLOYEE.id, T::LoanPeriod.new(3))
+    assert_raises(ArgumentError) do
+      O.decide(T::Snapshot.new(T::Available.new(99), EMPLOYEE, nil, false), command, NOW)
+    end
+    assert_raises(ArgumentError) do
+      O.decide(T::Snapshot.new(AVAILABLE, GUEST, nil, false), command, NOW)
+    end
+  end
+
   def test_workflow_construction_is_deferred_and_clock_runs_per_invocation
     reads = 0
     ticks = 0
@@ -80,10 +116,10 @@ class DomainTest < Minitest::Test
     end
     run = LendingWorkflow.build(gateway, -> { ticks += 1; NOW + ticks })
     assert_equal [0, 0], [reads, ticks]
-    invalid = T::Command.new(:checkout, 10, 1, 0)
+    invalid = LendingWorkflow::Input.new(:checkout, 10, 1, 0)
     assert_equal :invalid_period, run.call(invalid).failure
     assert_equal [0, 0], [reads, ticks]
-    command = T::Command.new(:checkout, 10, 1, 2)
+    command = LendingWorkflow::Input.new(:checkout, 10, 1, 2)
     assert_equal NOW + 1, run.call(command).value!.event.at
     assert_equal NOW + 2, run.call(command).value!.event.at
     assert_equal [2, 2], [reads, ticks]

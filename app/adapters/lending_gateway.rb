@@ -3,11 +3,12 @@ class LendingGateway
   # Lock borrower first, then equipment, to serialize new loans for that borrower.
   def execute(command, clock)
     EquipmentItem.transaction do
-      borrower = command.borrower_id && Borrower.lock.find_by(id: command.borrower_id)
+      borrower_id = Lending::Commands.borrower_id(command)
+      borrower = borrower_id && Borrower.lock.find_by(id: borrower_id)
       item = EquipmentItem.lock.find_by(id: command.equipment_id)
       if !item
         Lending::Results.failure(:equipment_not_found)
-      elsif command.borrower_id && !borrower
+      elsif borrower_id && !borrower
         Lending::Results.failure(:borrower_not_found)
       else
         now = clock.call
