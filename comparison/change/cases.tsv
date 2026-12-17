@@ -1,0 +1,5 @@
+state	label	checkout	after
+Available	available	true	OnLoan
+OnLoan	on_loan	false	OnLoan
+Maintenance	maintenance	false	Maintenance
+Disposed	disposed	false	Disposed

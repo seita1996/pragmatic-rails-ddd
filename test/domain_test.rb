@@ -75,6 +75,58 @@ class DomainTest < Minitest::Test
     end
   end
 
+  # Exercise long, reachable histories, not just independent day values.
+  # The predicates below cover invariants rather than duplicate all branch logic.
+  def test_generated_reachable_histories_preserve_invariants
+    random = Random.new(20261218)
+    actions = %i[checkout return extend reserve cancel_reservation start_maintenance finish_maintenance]
+    successes = 0
+    failures = 0
+    12.times do
+      state = AVAILABLE
+      reserved = nil
+      now = NOW
+      80.times do
+        action = actions.sample(random: random)
+        borrower = [EMPLOYEE, GUEST].sample(random: random)
+        input = LendingWorkflow::Input.new(action, state.id, borrower.id, random.rand(1..16))
+        validation = LendingWorkflow.validate(input)
+        if validation.failure?
+          failures += 1
+          next
+        end
+        command = validation.value!
+        person = Lending::Commands.borrower_id(command) && borrower
+        snapshot = T::Snapshot.new(state, person, reserved, false)
+        previous = [snapshot.equipment.to_h, snapshot.reserved_for]
+        result = O.decide(snapshot, command, now)
+        assert_equal previous, [snapshot.equipment.to_h, snapshot.reserved_for], "input mutated"
+        if result.success?
+          successes += 1
+          outcome = result.value!
+          assert_equal state.id, outcome.equipment.id
+          assert_equal state.id, outcome.event.equipment_id
+          assert_equal now, outcome.event.at
+          state, reserved = outcome.equipment, outcome.reserved_for
+          if state.is_a?(T::OnLoan)
+            assert_operator state.due_at, :>, state.checked_out_at
+            assert_equal state.due_at, outcome.event.due_at
+            refute_equal state.borrower_id, reserved
+          else
+            assert_nil outcome.event.due_at
+            assert_nil reserved if state.is_a?(T::Maintenance)
+          end
+        else
+          failures += 1
+          assert_includes %i[unavailable not_on_loan not_in_maintenance invalid_period overdue_loan reserved not_loan_owner not_reservation_owner not_eligible], result.failure
+        end
+        now += random.rand(0..86_400)
+      end
+    end
+    assert_operator successes, :>, 0
+    assert_operator failures, :>, 0
+  end
+
   def test_validate_raw_input_into_specific_command_shapes
     raw = LendingWorkflow::Input
     checkout = LendingWorkflow.validate(raw.new(:checkout, 10, 1, 3)).value!

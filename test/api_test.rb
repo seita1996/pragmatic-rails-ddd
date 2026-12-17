@@ -36,7 +36,7 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_nil @item.borrower_id
   end
 
-  test "malformed raw input never reaches the lending gateway"
+  test "malformed raw input never reaches the lending gateway" do
     post event_path("checkout"), params: { borrower_id: @employee.id }, as: :json
     assert_response :unprocessable_entity
     assert_equal "invalid_input", JSON.parse(response.body).fetch("error")
