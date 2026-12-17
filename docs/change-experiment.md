@@ -28,7 +28,7 @@ python3 comparison/change/verify.py fsharp
 | checkout の修正 | 不要 | 不要 | 不要 |
 | fixed | 4ケース成功 | 型検査と4ケース成功 | コンパイルと4ケース成功 |
 
-表は CI が検査する条件。実行結果・診断番号は CI のログで確認する。失敗するだけでは検出成功としない。Ruby では期待したファイルの診断、実行時には Disposed の label だけの不一致、F# では FS0025 と Disposed の言及を要求する。環境エラーや別の不一致は失敗とする。
+[初回の全成功ログ](https://github.com/seita1996/pragmatic-rails-ddd/actions/runs/50045403085) で表の条件をすべて実測した。Steep は Ruby の label の戻り値 String | nil と、HTTP error_status の Integer | nil の不整合を指摘し、F# は FS0025 を出した。失敗するだけでは検出成功としない。Ruby では期待したファイルの診断、実行時には Disposed の label だけの不一致、F# では FS0025 と Disposed の言及を要求する。環境エラーや別の不一致は失敗とする。
 
 Rails Way の例は典型的な ActiveRecord enum で、静的解析を適用しない比較条件。Rails でも exhaustive な型定義や、ラベルを enum から機械的に生成する方式なら違う結果になり得る。ここでは三方式すべてに同じ手書きのラベル consumer を持たせ、将来の変更に対してどの検証が漏れを教えるかを観測する。記述量や修正時間の一般化、Rails Way 全般の優劣は主張しない。
 
@@ -45,3 +45,12 @@ Ruby + RBS は状態クラスと RBS の両方に新しい状態を記述する�
 `LendingWorkflow::Input` は入力側の広い表現で、未検証の値を含み得る。 `LendingWorkflow.validate` を経由した `Lending::command` は Checkout / ExtendLoan / Reserve / CancelReservation / Return / StartMaintenance / FinishMaintenance の union。Checkout と ExtendLoan は LoanPeriod と borrower_id を必須とし、Return には period や borrower_id が存在しない。失敗は `Result` として gateway 呼び出し前に処理し、構造的に不正な組み合わせをドメインに持ち込まない。
 
 型保証は Data の手書き RBS とスマートコンストラクタに依存する。値域、ID の整合、時刻、予約と状態の関係はすべて型だけでは強制できず、DB や runtime guard、状態遷移テストを併用する。実際のアプリに対しても、gateway の誤った ID の組み合わせは想定外の例外とする。
+
+## 既存の貸出実装に対する共通ケース
+
+状態追加実験は隔離した小さなモデルであるため、現行アプリと F# の checkout が同じ意味論を持つかは別に検証する。[共通の14ケース](../comparison/shared/checkout.tsv) を Ruby の LendingWorkflow.validate / Operations.decide と F# の Lending.fsx へ渡し、日数境界、予約、延滞、複数の失敗条件の優先順、成功時の期限と予約の消費を照合する。全業務操作の同値性証明ではない。
+
+```sh
+bundle exec ruby comparison/shared/check_ruby.rb
+dotnet fsi --nologo --warnaserror+ --exec comparison/shared/CheckFsharp.fsx
+```

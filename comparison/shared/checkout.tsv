@@ -1,0 +1,15 @@
+case	kind	days	reserved	overdue	expected
+employee_min	employee	1	-	false	ok
+employee_max	employee	14	-	false	ok
+employee_over	employee	15	-	false	invalid_period
+employee_zero	employee	0	-	false	invalid_period
+employee_negative	employee	-1	-	false	invalid_period
+guest_min	guest	1	-	false	ok
+guest_max	guest	3	-	false	ok
+guest_over	guest	4	-	false	invalid_period
+own_reservation	guest	3	2	false	ok
+other_reservation	employee	1	3	false	reserved
+overdue	employee	1	-	true	overdue_loan
+overdue_and_reserved	guest	4	3	true	overdue_loan
+reserved_and_over_limit	guest	4	3	false	reserved
+invalid_before_overdue	employee	15	-	true	invalid_period

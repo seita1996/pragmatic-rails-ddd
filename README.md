@@ -94,10 +94,12 @@ bundle exec ruby experiments/runtime.rb
 bundle exec ruby experiments/typecheck.rb    # JSON で検出・受理・不明を報告
 bundle exec ruby script/result_discard_lint.rb app
 RAILS_ENV=test python3 comparison/change/verify.py ruby
+bundle exec ruby comparison/shared/check_ruby.rb
 bundle exec ruby test/lending_http_response_test.rb
 # .NET 10 SDK がある場合（Rails や DB は不要）
 bash comparison/fsharp/verify.sh
 python3 comparison/change/verify.py fsharp
+dotnet fsi --nologo --warnaserror+ --exec comparison/shared/CheckFsharp.fsx
 ~~~
 
 CI では上記を実行し、失敗コードを含む型チェック実験は別ターゲットに隔離する。RBS の対象は domain の演算・検証済み command の補助関数・workflow・純粋な HTTP 変換。Data.define による動的な型生成部、Rails アダプター、gem の全 API は静的チェックの対象外。dry-monads の RBS は必要な API に限定した手書きのもの（公式型定義ではない）。
