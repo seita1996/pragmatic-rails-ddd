@@ -1,0 +1,6 @@
+state = Lending::Types::Available.new(1)
+borrower = Lending::Types::Borrower.new(2, :employee)
+snapshot = Lending::Types::Snapshot.new(state, borrower, nil, false)
+period = Lending::Types::LoanPeriod.new(3)
+command = Lending::Types::Checkout.new(1, 2, period)
+Lending::Operations.decide(snapshot, command, 100)

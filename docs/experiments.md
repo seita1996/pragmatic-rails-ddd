@@ -27,6 +27,9 @@ Ruby を関数型言語ではないと単純化しない。Ruby + gradual typing
 | curry | curry による部分適用後の引数型を追跡するか |
 | explicit_factory | 明示的な Proc 型を使えば不正引数を検出するか |
 | ignored_result | Failure を無視して正常値を返しても受理されるか |
+| valid_command | 検証済み Checkout を domain に渡せるか |
+| invalid_command | LoanPeriod を欠く Checkout を拒否するか |
+| raw_command | 未検証の Input を domain に直接渡す誤用を拒否するか |
 
 JSON の分類は accepted / rejected / inconclusive。accepted は意味的に安全という意味ではない。rejected も、どの診断が出たかをログで読む必要がある。CI は JSON を artifact に保存する。実測していない分類を README に書かない。
 
@@ -40,7 +43,7 @@ JSON の分類は accepted / rejected / inconclusive。accepted は意味的に�
 
 `bundle exec ruby test/domain_test.rb`
 
-固定 seed で貸出日数と利用者区分を生成し、成功/失敗と期限の整合を検査する。有限のサンプルであり、数学的証明ではない。
+固定 seed で貸出日数と利用者区分を生成し、成功/失敗と期限の整合を検査する。さらに到達可能な状態の操作履歴を生成し、入力の不変性、イベント ID と時刻、期限、予約の整合を検証する。有限のサンプルであり、数学的証明ではない。
 
 ## F# comparison
 
@@ -102,6 +105,10 @@ Rails / domain tests は 14 tests, 444 assertions、単独 domain は 6 tests, 4
 型エラーの修正にはドメインエラーに特化した RBS 定義が必要だった。汎用の関数やカリー化の自動推論に依存しない設計判断の具体的な根拠になる。
 
 Gemfile.lock と schema.rb はこの CI で生成したもの。macOS arm64 対応 platform を lock に追加したが、実行検証環境は Linux/PostgreSQL 16 である。
+
+## 仕様変更実験
+
+[同じ状態追加を3方式に適用する実行可能な実験](change-experiment.md) と、実際の HTTP error union を一時的に拡張する負の対照を追加。
 
 ## 参考資料
 

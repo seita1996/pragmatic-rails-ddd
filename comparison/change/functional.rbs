@@ -1,0 +1,18 @@
+module ChangeFunctional
+  type state = Available | OnLoan | Maintenance
+  class Available < Data
+    def self.new: (Integer) -> instance
+    attr_reader id: Integer
+  end
+  class OnLoan < Data
+    def self.new: (Integer) -> instance
+    attr_reader id: Integer
+  end
+  class Maintenance < Data
+    def self.new: (Integer) -> instance
+    attr_reader id: Integer
+  end
+  # NEW_STATE
+  def self.checkout: (state) -> [bool, state]
+  def self.label: (state) -> String
+end

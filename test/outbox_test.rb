@@ -18,7 +18,7 @@ class OutboxTest < ActiveSupport::TestCase
     @item = EquipmentItem.create!(name: "Outbox", category: category, location: location)
     @now = Time.at(1_800_000_000).utc
     workflow = LendingWorkflow.build(LendingGateway.new, -> { @now.to_i })
-    assert workflow.call(Lending::Types::Command.new(:checkout, @item.id, borrower.id, 2)).success?
+    assert workflow.call(LendingWorkflow::Input.new(:checkout, @item.id, borrower.id, 2)).success?
     @row = OutboxEvent.sole
     @publisher = WisperEventPublisher.new
     @publisher.subscribe(RecordLendingNotification.new)

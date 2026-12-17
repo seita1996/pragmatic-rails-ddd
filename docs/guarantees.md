@@ -3,6 +3,8 @@
 | 性質 | 仕組み | 残る制約 |
 |---|---|---|
 | 型誤用 | RBS / Steep の検証対象 | Data の動的定義・アダプターは型境界。untyped や外部値で抜け得る |
+| command の必須属性 | 入力の Result 検証 → 操作別 Data + LoanPeriod + RBS | 未検証の Input と domain command は別型。動的な型境界を実行時 constructor で補う |
+| HTTP error mapping | error union と Integer 戻り値の Steep 検査 | Rails render 自体は検査外。未知エラーは Response の runtime guard で拒否 |
 | LoanPeriod / OnLoan 不変条件 | コンストラクタの実行時検証 | 型だけでは範囲や日時関係を表せない |
 | 不変データ | Data・凍結した LoanPeriod・scalar | freeze は深い不変性を保障しない |
 | 純粋性 | 明示的な時刻、DB非依存の演算、ArchitectureTest | ヒューリスティックの禁止依存チェックは間接的/動的副作用を捕捉しない |

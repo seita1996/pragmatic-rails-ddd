@@ -78,9 +78,10 @@ LIMIT=20 bin/rails outbox:dispatch
 3. [ドメイン型](app/domain/lending/types.rb)、[純粋な状態遷移](app/domain/lending/operations.rb)
 4. [Result を合成するワークフロー](app/use_cases/lending_workflow.rb)
 5. [トランザクションと永続化](app/adapters/lending_gateway.rb)、[Outbox](app/adapters/outbox_dispatcher.rb)、[Wisper](app/adapters/wisper_event_publisher.rb)
-6. [HTTP への変換](app/controllers/lending_controller.rb)
+6. [HTTP への変換](app/presenters/lending_http_response.rb) と [Controller](app/controllers/lending_controller.rb)
 7. [型定義](sig/lending.rbs)、[限界の検証](docs/experiments.md)
 8. [F# との実行可能な比較](comparison/fsharp/Lending.fsx)、[Result 破棄 Lint](script/result_discard_lint.rb)
+9. [仕様変更実験: Rails Way / Ruby / F#](docs/change-experiment.md)
 
 ## 検証手順
 
@@ -92,11 +93,16 @@ bundle exec steep check --jobs 1
 bundle exec ruby experiments/runtime.rb
 bundle exec ruby experiments/typecheck.rb    # JSON で検出・受理・不明を報告
 bundle exec ruby script/result_discard_lint.rb app
+RAILS_ENV=test python3 comparison/change/verify.py ruby
+bundle exec ruby comparison/shared/check_ruby.rb
+bundle exec ruby test/lending_http_response_test.rb
 # .NET 10 SDK がある場合（Rails や DB は不要）
 bash comparison/fsharp/verify.sh
+python3 comparison/change/verify.py fsharp
+dotnet fsi --nologo --warnaserror+ --exec comparison/shared/CheckFsharp.fsx
 ~~~
 
-CI では上記を実行し、失敗コードを含む型チェック実験は別ターゲットに隔離する。最初の実装では RBS の対象を domain の演算と workflow に限定。Data.define による動的な型生成部、Rails アダプター、gem の全 API は静的チェックの対象外。dry-monads の RBS は必要な API に限定した手書きのもの（公式型定義ではない）。
+CI では上記を実行し、失敗コードを含む型チェック実験は別ターゲットに隔離する。RBS の対象は domain の演算・検証済み command の補助関数・workflow・純粋な HTTP 変換。Data.define による動的な型生成部、Rails アダプター、gem の全 API は静的チェックの対象外。dry-monads の RBS は必要な API に限定した手書きのもの（公式型定義ではない）。
 
 **検証状態:** CI は Rails/PostgreSQL と F# の独立した2ジョブで検証する。実行結果は [GitHub Actions](https://github.com/seita1996/pragmatic-rails-ddd/actions) と [実験結果](docs/experiments.md) を参照。
 

@@ -1,0 +1,10 @@
+module LendingHttpResponse
+  type body = Hash[Symbol, Integer | Symbol | nil]
+  class Response < Data
+    def self.new: (Integer, body) -> instance
+    attr_reader status: Integer
+    attr_reader body: body
+  end
+  def self.present: (result[Lending::Types::Outcome, Lending::error]) -> Response
+  def self.error_status: (Lending::error) -> Integer
+end

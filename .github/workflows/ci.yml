@@ -44,6 +44,10 @@ jobs:
         run: bundle exec steep check --jobs 1
       - name: Result discard lint
         run: bundle exec ruby script/result_discard_lint.rb app
+      - name: Shared Ruby / F# checkout cases
+        run: bundle exec ruby comparison/shared/check_ruby.rb
+      - name: Rails Way / Ruby Functional DDD change experiment and HTTP union mutation
+        run: python3 comparison/change/verify.py ruby
       - name: Runtime limits
         if: ${{ always() && steps.ruby.outcome == 'success' }}
         run: bundle exec ruby experiments/runtime.rb
@@ -67,3 +71,7 @@ jobs:
           dotnet-version: "10.0.x"
       - name: F# comparison and compiler probes
         run: bash comparison/fsharp/verify.sh
+      - name: Shared Ruby / F# checkout cases
+        run: dotnet fsi --nologo --warnaserror+ --exec comparison/shared/CheckFsharp.fsx
+      - name: F# change experiment
+        run: python3 comparison/change/verify.py fsharp

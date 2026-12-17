@@ -9,39 +9,43 @@ module Lending
       borrower = snapshot.borrower
       reserved_for = snapshot.reserved_for
 
-      case command.action
-      when :checkout
+      # The gateway must load the state and borrower requested by the command.
+      # Mismatched identity is an adapter defect, not a business-level Failure.
+      raise ArgumentError, "equipment identity mismatch" unless state.id == command.equipment_id
+      expected_borrower = Commands.borrower_id(command)
+      if borrower && borrower.id != expected_borrower
+        raise ArgumentError, "borrower identity mismatch"
+      end
+
+      case command
+      when Types::Checkout
         return Results.failure(:unavailable) unless state.is_a?(Types::Available)
         return Results.failure(:borrower_not_found) unless borrower
-        days = command.days
-        return Results.failure(:invalid_period) unless days && days.between?(1, 14)
-        checkout(state, borrower, Types::LoanPeriod.new(days), reserved_for, snapshot.overdue, now)
-      when :return
+        checkout(state, borrower, command.period, reserved_for, snapshot.overdue, now)
+      when Types::Return
         return Results.failure(:not_on_loan) unless state.is_a?(Types::OnLoan)
         Results.success(return_equipment(state, reserved_for, now))
-      when :extend
+      when Types::ExtendLoan
         return Results.failure(:not_on_loan) unless state.is_a?(Types::OnLoan)
         return Results.failure(:borrower_not_found) unless borrower
-        days = command.days
-        return Results.failure(:invalid_period) unless days && days.between?(1, 14)
-        extend_loan(state, borrower, Types::LoanPeriod.new(days), reserved_for, now)
-      when :reserve
+        extend_loan(state, borrower, command.period, reserved_for, now)
+      when Types::Reserve
         return Results.failure(:not_on_loan) unless state.is_a?(Types::OnLoan)
         return Results.failure(:borrower_not_found) unless borrower
         reserve(state, borrower, reserved_for, now)
-      when :cancel_reservation
+      when Types::CancelReservation
         return Results.failure(:borrower_not_found) unless borrower
         return Results.failure(:not_reservation_owner) unless reserved_for == borrower.id
         Results.success(outcome(state, nil, :reservation_cancelled, borrower.id, now))
-      when :start_maintenance
+      when Types::StartMaintenance
         return Results.failure(:unavailable) unless state.is_a?(Types::Available)
         return Results.failure(:reserved) if reserved_for
         Results.success(outcome(Types::Maintenance.new(state.id), nil, :maintenance_started, nil, now))
-      when :finish_maintenance
+      when Types::FinishMaintenance
         return Results.failure(:not_in_maintenance) unless state.is_a?(Types::Maintenance)
         Results.success(outcome(Types::Available.new(state.id), nil, :maintenance_finished, nil, now))
       else
-        Results.failure(:invalid_action)
+        raise ArgumentError, "unexpected validated command"
       end
     end
 

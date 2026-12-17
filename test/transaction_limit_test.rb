@@ -29,7 +29,7 @@ class TransactionLimitTest < ActiveSupport::TestCase
     borrower = Borrower.create!(name: "Test", kind: "employee")
     item = EquipmentItem.create!(name: "Test", category: category, location: location)
     gateway = LendingGateway.new
-    command = Lending::Types::Command.new(:checkout, item.id, borrower.id, 1)
+    command = LendingWorkflow::Input.new(:checkout, item.id, borrower.id, 1)
     assert_raises(RuntimeError) do
       EquipmentItem.transaction do
         assert LendingWorkflow.build(gateway, -> { 1_800_000_000 }).call(command).success?
