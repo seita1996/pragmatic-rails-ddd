@@ -31,7 +31,10 @@ jobs:
         with:
           bundler-cache: true
       - name: Prepare database
-        run: bin/rails db:prepare
+        run: |
+          bin/rails db:prepare
+          bin/rails db:drop db:create db:migrate
+          git diff --exit-code -- db/schema.rb
       - name: Rails and domain tests
         run: bin/rails test
       - name: Standalone functional core
@@ -39,6 +42,8 @@ jobs:
       - name: Static types
         if: ${{ always() && steps.ruby.outcome == 'success' }}
         run: bundle exec steep check --jobs 1
+      - name: Result discard lint
+        run: bundle exec ruby script/result_discard_lint.rb app
       - name: Runtime limits
         if: ${{ always() && steps.ruby.outcome == 'success' }}
         run: bundle exec ruby experiments/runtime.rb
@@ -53,3 +58,12 @@ jobs:
           name: typecheck-report
           path: typecheck-report.json
           if-no-files-found: ignore
+  fsharp:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: F# comparison and compiler probes
+        run: bash comparison/fsharp/verify.sh

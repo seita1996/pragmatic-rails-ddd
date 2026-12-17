@@ -18,9 +18,7 @@ class LendingController < ApplicationController
     end
 
     command = Lending::Types::Command.new(action, equipment_id, borrower_id, days)
-    publisher = WisperEventPublisher.new
-    publisher.subscribe(LogLendingEvents.new)
-    workflow = LendingWorkflow.build(LendingGateway.new(publisher), -> { Time.current.to_i })
+    workflow = LendingWorkflow.build(LendingGateway.new, -> { Time.current.to_i })
     result = workflow.call(command)
     present(result)
   end
