@@ -48,13 +48,15 @@ JSON の分類は accepted / rejected / inconclusive。accepted は意味的に�
 
 貸出と返却のルールの一部を F# の discriminated union・private constructor・標準 Result で実装。Rails の永続化、Wisper、HTTP、全ての業務操作は再実装しない。比較対象を小さくし、同じ問いに対するコンパイラ診断を観測する。
 
-| 比較対象 | Ruby / Steep (初回観測) | F# の検証条件 |
+| 比較対象 | Ruby / Steep (初回観測) | F# の観測（CI） |
 |---|---|---|
 | Available の return | rejected | FS0001 |
 | 部分適用後の引数型 | accepted | FS0001 |
 | 状態追加後の match 漏れ | rejected (戻り値型) | FS0025（警告をエラー化） |
 | Result を文として捨てる | accepted | FS0020（警告をエラー化） |
 | 明示的な ignore | Ruby では可能 | F# でも accepted |
+
+[初回 F# 実行ログ](https://github.com/seita1996/pragmatic-rails-ddd/actions/runs/50042675972) で正の対照（12 assertions）と負の対照4件、明示的な ignore の受理すべてを確認した。Ruby と F# ではコンパイラ・設定・表現方法が異なるため、言語全体の絶対的な優劣を主張しない。
 
 F# の正の対照は、貸出日数・予約・延滞・返却・部分適用時の副作用回数を検証する。負の対照は失敗させるだけでなく、fixture 自身に期待した診断番号が出ることを確認する。警告は `--warnaserror+` を使って失敗にする。Result を必ず検査する言語という主張はしない。F# は正格評価で、部分適用は遅延評価一般ではなく、実行時例外や副作用も許される。LoanPeriod の範囲は F# の型だけでなく smart constructor により保証している。
 

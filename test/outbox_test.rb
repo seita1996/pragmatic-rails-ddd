@@ -1,4 +1,5 @@
 require_relative "test_helper"
+require "timeout"
 
 class OutboxTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
@@ -84,16 +85,37 @@ class OutboxTest < ActiveSupport::TestCase
         OutboxDispatcher.new(publisher, clock: @clock).dispatch(limit: 1)
       end
     end
-    started.pop
     begin
+      Timeout.timeout(10) { started.pop }
       assert_equal({ published: 0, failed: 0 }, OutboxDispatcher.new(@publisher, clock: @clock).dispatch)
     ensure
       release << true
-      thread.join
+      Timeout.timeout(10) { thread.join }
     end
     assert_equal({ published: 1, failed: 0 }, thread.value)
     assert_equal 1, calls.size
     assert @row.reload.published_at
+  end
+
+  test "subscriber SQL errors roll back the savepoint without losing retry metadata" do
+    publisher = Object.new
+    publisher.define_singleton_method(:publish) do |delivery|
+      LendingNotification.connection.execute("INSERT INTO lending_notifications (lending_event_id) VALUES (NULL)")
+    end
+    dispatcher = OutboxDispatcher.new(publisher, clock: @clock)
+    assert_equal({ published: 0, failed: 1 }, dispatcher.dispatch)
+    assert_nil @row.reload.published_at
+    assert_equal 1, @row.attempts
+    assert_equal "ActiveRecord::NotNullViolation", @row.last_error
+  end
+
+  test "subscriber rollback cannot be mistaken for successful delivery" do
+    publisher = Object.new
+    publisher.define_singleton_method(:publish) { |_| raise ActiveRecord::Rollback }
+    dispatcher = OutboxDispatcher.new(publisher, clock: @clock)
+    assert_equal({ published: 0, failed: 1 }, dispatcher.dispatch)
+    assert_nil @row.reload.published_at
+    assert_equal "OutboxDispatcher::DeliveryRolledBack", @row.last_error
   end
 
   test "cannot dispatch inside an uncommitted transaction" do

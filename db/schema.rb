@@ -19,7 +19,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000100) do
     t.string "kind", default: "employee", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.check_constraint "kind::text = ANY (ARRAY['employee'::character varying, 'guest'::character varying]::text[])", name: "borrowers_valid_kind"
+    t.check_constraint "kind::text = ANY (ARRAY['employee'::character varying::text, 'guest'::character varying::text])", name: "borrowers_valid_kind"
   end
 
   create_table "categories", force: :cascade do |t|
@@ -49,7 +49,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000100) do
     t.index ["reserved_for_id"], name: "index_equipment_items_on_reserved_for_id"
     t.check_constraint "reserved_for_id IS NULL OR borrower_id IS NULL OR reserved_for_id <> borrower_id", name: "no_self_reservation"
     t.check_constraint "state::text <> 'maintenance'::text OR reserved_for_id IS NULL", name: "no_maintenance_reservation"
-    t.check_constraint "state::text = 'on_loan'::text AND borrower_id IS NOT NULL AND checked_out_at IS NOT NULL AND due_at IS NOT NULL AND due_at > checked_out_at OR (state::text = ANY (ARRAY['available'::character varying, 'maintenance'::character varying]::text[])) AND borrower_id IS NULL AND checked_out_at IS NULL AND due_at IS NULL", name: "equipment_valid_state"
+    t.check_constraint "state::text = 'on_loan'::text AND borrower_id IS NOT NULL AND checked_out_at IS NOT NULL AND due_at IS NOT NULL AND due_at > checked_out_at OR (state::text = ANY (ARRAY['available'::character varying::text, 'maintenance'::character varying::text])) AND borrower_id IS NULL AND checked_out_at IS NULL AND due_at IS NULL", name: "equipment_valid_state"
   end
 
   create_table "lending_events", force: :cascade do |t|

@@ -1,4 +1,6 @@
 class OutboxDispatcher
+  class DeliveryRolledBack < StandardError; end
+
   def initialize(publisher, clock: -> { Time.current })
     @publisher = publisher
     @clock = clock
@@ -44,7 +46,12 @@ class OutboxDispatcher
       # aborting the transaction that records retry metadata. External effects
       # cannot be rolled back; consumers must handle duplicate deliveries.
       error = begin
-        OutboxEvent.transaction(requires_new: true) { @publisher.publish(delivery) }
+        delivered = OutboxEvent.transaction(requires_new: true) do
+          @publisher.publish(delivery)
+          :delivered
+        end
+        # ActiveRecord::Rollback is swallowed by the transaction helper.
+        raise DeliveryRolledBack unless delivered == :delivered
         nil
       rescue StandardError => exception
         exception
